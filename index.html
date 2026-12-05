@@ -660,7 +660,7 @@
 
     async function initRobot() {
       loaderText.textContent = 'Leyendo spider_metrics_klan6.json...';
-      const res = await fetch('./assets/spider_metrics_klan6.json');
+      const res = await fetch('./spider_metrics_klan6.json');
       if (!res.ok) throw new Error(`HTTP ${res.status} al cargar spider_metrics_klan6.json`);
       const data = await res.json();
 
@@ -703,32 +703,32 @@
       rpmSlider.value = Math.round(rp.crank_rpm_12v);
       updateSpeedUI();
 
-      // Load ALL 19 standalone STL assets strictly from ./assets/
+      // Load ALL 19 standalone STL assets strictly from ./
       const [
         geoBase, geoCuna, geoPIn, geoPMed, geoPBIn, geoPBOut,
         geoAcople, geoCrown, geoG25, geoG22, geoG20,
         geoCrk, geoLowR, geoUpR, geoCoup, geoLeg,
         geoSpBr, geoSpCh, geoClip
       ] = await Promise.all([
-        loadSTL('./assets/chasis_base_klan6.stl'),
-        loadSTL('./assets/cuna_motor_ga25_pcb.stl'),
-        loadSTL('./assets/pared_interna_klan6.stl'),
-        loadSTL('./assets/pared_media_A_klan6.stl'),
-        loadSTL('./assets/pared_B_in_klan6.stl'),
-        loadSTL('./assets/pared_B_out_klan6.stl'),
-        loadSTL('./assets/acople_directo_ga25.stl'),
-        loadSTL('./assets/engranaje_conico_eje_18t.stl'),
-        loadSTL('./assets/engranaje_overdrive_25t.stl'),
-        loadSTL('./assets/engranaje_loco_22t.stl'),
-        loadSTL('./assets/engranaje_manivela_20t.stl'),
-        loadSTL('./assets/manivela_klan6.stl'),
-        loadSTL('./assets/balancin_inferior_klan6.stl'),
-        loadSTL('./assets/balancin_superior_klan6.stl'),
-        loadSTL('./assets/biela_acopladora_klan6.stl'),
-        loadSTL('./assets/pata_arqueada_klan6.stl'),
-        loadSTL('./assets/espaciador_puente_klan6.stl'),
-        loadSTL('./assets/espaciador_chasis_klan6.stl'),
-        loadSTL('./assets/clip_seguro_pla.stl'),
+        loadSTL('./chasis_base_klan6.stl'),
+        loadSTL('./cuna_motor_ga25_pcb.stl'),
+        loadSTL('./pared_interna_klan6.stl'),
+        loadSTL('./pared_media_A_klan6.stl'),
+        loadSTL('./pared_B_in_klan6.stl'),
+        loadSTL('./pared_B_out_klan6.stl'),
+        loadSTL('./acople_directo_ga25.stl'),
+        loadSTL('./engranaje_conico_eje_18t.stl'),
+        loadSTL('./engranaje_overdrive_25t.stl'),
+        loadSTL('./engranaje_loco_22t.stl'),
+        loadSTL('./engranaje_manivela_20t.stl'),
+        loadSTL('./manivela_klan6.stl'),
+        loadSTL('./balancin_inferior_klan6.stl'),
+        loadSTL('./balancin_superior_klan6.stl'),
+        loadSTL('./biela_acopladora_klan6.stl'),
+        loadSTL('./pata_arqueada_klan6.stl'),
+        loadSTL('./espaciador_puente_klan6.stl'),
+        loadSTL('./espaciador_chasis_klan6.stl'),
+        loadSTL('./clip_seguro_pla.stl'),
       ]);
 
       const mkPhysicalPin = (yHeadFace, yDir, lGrip) => {
