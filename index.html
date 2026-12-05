@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b12" />
+  <title>ARAÑA KLAN 6 — Robot Caminante 20×20 cm (Visor 3D Interactivo)</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070b12'/%3E%3Ccircle cx='32' cy='32' r='12' fill='%2310b981'/%3E%3Cpath d='M20 26L6 16M20 32L4 32M20 38L6 48M44 26L58 16M44 32L60 32M44 38L58 48' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #070b12;
+      --panel: rgba(11, 17, 29, 0.88);
+      --panel-solid: #0b111d;
+      --border: rgba(16, 185, 129, 0.34);
+      --border-soft: rgba(148, 163, 184, 0.18);
+      --text: #e6edf7;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      overscroll-behavior: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      touch-action: none;
+    }
+    #canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Loading Overlay */
+    #loader-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: radial-gradient(circle at center, rgba(16, 26, 44, 0.94), rgba(7, 11, 18, 0.98));
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    #loader-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #fff;
+    }
+    .loader-bar-wrap {
+      width: 220px;
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(148, 163, 184, 0.2);
+      overflow: hidden;
+    }
+    #loader-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--cyan));
+      transition: width 0.15s ease;
+    }
+    #loader-text {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    /* Discreet Collapsible Info Panel (Top-Left) */
+    .info-panel {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      z-index: 20;
+      width: min(352px, calc(100vw - 24px));
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+      overflow: hidden;
+    }
+
+    .info-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .info-title-wrap {
+      min-width: 0;
+    }
+    .info-title {
+      font-size: 12.8px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.25;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .dot-live {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+    }
+    .info-sub {
+      font-size: 10.2px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toggle-btn {
+      flex-shrink: 0;
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border-soft);
+      background: rgba(30, 41, 59, 0.9);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .toggle-btn:hover {
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .info-body {
+      padding: 0 12px 12px;
+      max-height: calc(100vh - 210px);
+      overflow-y: auto;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .info-panel.collapsed .info-body {
+      display: none;
+    }
+
+    .pill-row {
+      display: flex;
+      gap: 6px;
+      margin: 9px 0 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3.5px 8px;
+      border-radius: 99px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      color: #6ee7b7;
+    }
+    .pill.cyan {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.4);
+      color: #7dd3fc;
+    }
+
+    .spec-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 10.8px;
+    }
+    .spec-table td {
+      padding: 4.5px 2px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      vertical-align: top;
+    }
+    .spec-table td:first-child {
+      color: var(--muted);
+      padding-right: 8px;
+    }
+    .spec-table td:last-child {
+      text-align: right;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .spec-good {
+      color: #4ade80 !important;
+    }
+
+    .extra-toggles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 10px;
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    label.chk {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10.8px;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    label.chk input {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+    }
+
+    /* Bottom Control Dock (PC & Mobile Thumb-Friendly) */
+    .control-dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 20;
+      width: min(740px, calc(100vw - 20px));
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 9px 12px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dock-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(30, 41, 59, 0.92);
+      color: var(--text);
+      font-size: 11.4px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+    .ctrl-btn:hover {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--accent);
+    }
+    .ctrl-btn.active {
+      background: var(--accent);
+      color: #031914;
+      border-color: var(--accent);
+    }
+
+    .speed-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 195px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .speed-box input[type="range"] {
+      flex: 1;
+      min-width: 85px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 22px;
+    }
+    .speed-readout {
+      font-weight: 800;
+      color: #4ade80;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .touch-hint {
+      position: fixed;
+      top: max(12px, env(safe-area-inset-top));
+      right: max(12px, env(safe-area-inset-right));
+      z-index: 15;
+      background: rgba(11, 17, 29, 0.72);
+      border: 1px solid var(--border-soft);
+      border-radius: 99px;
+      padding: 5px 11px;
+      font-size: 10.4px;
+      color: var(--muted);
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    @media (max-width: 768px) {
+      .touch-hint { display: none; }
+      .control-dock {
+        padding: 8px 10px;
+        gap: 7px;
+      }
+      .ctrl-btn {
+        padding: 7px 9px;
+        font-size: 11px;
+        flex: 1 1 auto;
+        text-align: center;
+      }
+      .btn-group {
+        width: 100%;
+      }
+      .speed-box {
+        width: 100%;
+        min-width: 0;
+      }
+      .info-body {
+        max-height: 46vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loader-overlay">
+    <div class="loader-title">ARAÑA KLAN 6 — Robot Caminante 20×20 cm</div>
+    <div class="loader-bar-wrap"><div id="loader-bar"></div></div>
+    <div id="loader-text">Inicializando visor 3D...</div>
+  </div>
+
+  <!-- Discreet Collapsible Info Panel -->
+  <aside class="info-panel" id="info-panel">
+    <div class="info-header" id="info-header">
+      <div class="info-title-wrap">
+        <div class="info-title"><span class="dot-live"></span>ARAÑA KLAN 6 — Robot Caminante 20×20 cm</div>
+        <div class="info-sub" id="info-subtitle">Mecanismo Klann 8 patas • GA25-370 12V • 100 % PLA</div>
+      </div>
+      <button class="toggle-btn" id="btn-toggle-info" aria-expanded="true">Ocultar ▴</button>
+    </div>
+
+    <div class="info-body">
+      <div class="pill-row">
+        <span class="pill" id="pill-bool">Colisiones 360°: 0.0000 mm³</span>
+        <span class="pill cyan" id="pill-conn">100 % Conectividad PLA</span>
+      </div>
+
+      <table class="spec-table">
+        <tr><td>Mecanismo</td><td id="m-mech">Klann 8 patas (6 barras, tuck-in)</td></tr>
+        <tr><td>Motorización</td><td id="m-motor">1× GA25-370 12V (77 → 96.25 RPM)</td></tr>
+        <tr><td>Batería</td><td id="m-bat">LiPo Turnigy 3S 11.1V 1000 mAh</td></tr>
+        <tr><td>Electrónica (sin OLED)</td><td id="m-pcb">PCB 82×44 mm (pines 75×37)</td></tr>
+        <tr><td>Dimensiones máx.</td><td id="m-dim" class="spec-good">-- × -- mm (≤ 200²)</td></tr>
+        <tr><td>Despeje ventral / Zancada</td><td id="m-stride">-- mm / -- mm</td></tr>
+        <tr><td>Velocidad estimada (12V)</td><td id="m-speed" class="spec-good">-- cm/s</td></tr>
+        <tr><td>Peso total RTR / 0 tornillos</td><td id="m-weight">-- g (100 % PLA)</td></tr>
+      </table>
+
+      <div class="extra-toggles">
+        <label class="chk"><input type="checkbox" id="chk-xray" /> Chasis translúcido</label>
+        <label class="chk"><input type="checkbox" id="chk-clips" checked /> Pasadores y clips Ø4</label>
+        <label class="chk"><input type="checkbox" id="chk-box" checked /> Caja límite 20×20 cm</label>
+        <label class="chk"><input type="checkbox" id="chk-walk" checked /> Modo caminando</label>
+      </div>
+    </div>
+  </aside>
+
+  <div class="touch-hint">1 dedo / clic: rotar • 2 dedos / rueda: zoom</div>
+
+  <!-- Bottom Control Dock -->
+  <div class="control-dock">
+    <div class="dock-row">
+      <div class="btn-group">
+        <button class="ctrl-btn active" id="btn-play">⏸ Pausar</button>
+        <button class="ctrl-btn active" id="btn-trails">〰 Trayectoria</button>
+      </div>
+
+      <div class="btn-group" id="cam-group">
+        <button class="ctrl-btn active" data-cam="iso">3D Iso</button>
+        <button class="ctrl-btn" data-cam="side">Lateral</button>
+        <button class="ctrl-btn" data-cam="front">Frontal</button>
+        <button class="ctrl-btn" data-cam="top">Superior</button>
+      </div>
+    </div>
+
+    <div class="dock-row">
+      <div class="speed-box">
+        <span>Velocidad:</span>
+        <input id="rpm-slider" type="range" min="10" max="160" step="2" value="96" aria-label="Velocidad de animación" />
+        <span class="speed-readout" id="speed-readout">96 RPM • -- cm/s</span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+    // --- Collapsible panel: auto-collapsed on phones so the 3D robot owns the screen ---
+    const infoPanel = document.getElementById('info-panel');
+    const btnToggleInfo = document.getElementById('btn-toggle-info');
+    function setPanelCollapsed(collapsed) {
+      infoPanel.classList.toggle('collapsed', collapsed);
+      btnToggleInfo.textContent = collapsed ? 'Info ▾' : 'Ocultar ▴';
+      btnToggleInfo.setAttribute('aria-expanded', String(!collapsed));
+    }
+    setPanelCollapsed(window.innerWidth <= 768);
+    document.getElementById('info-header').addEventListener('click', () => {
+      setPanelCollapsed(!infoPanel.classList.contains('collapsed'));
+    });
+
+    // --- Exact CadQuery cq.Plane(origin, xDir, normal) transform ---
+    function setPlaneMatrix(obj, ox, oy, oz, xDir, normal) {
+      const yx = normal[1] * xDir[2] - normal[2] * xDir[1];
+      const yy = normal[2] * xDir[0] - normal[0] * xDir[2];
+      const yz = normal[0] * xDir[1] - normal[1] * xDir[0];
+      const m = new THREE.Matrix4();
+      m.set(
+        xDir[0], yx, normal[0], ox,
+        xDir[1], yy, normal[1], oy,
+        xDir[2], yz, normal[2], oz,
+        0,       0,  0,         1
+      );
+      obj.matrixAutoUpdate = false;
+      obj.matrix.copy(m);
+    }
+
+    function placeWallOnBand(obj, z0, yS, band) {
+      if (yS > 0) setPlaneMatrix(obj, 0, band[0], z0, [-1, 0, 0], [0, 1, 0]);
+      else        setPlaneMatrix(obj, 0, -band[0], z0, [1, 0, 0], [0, -1, 0]);
+    }
+
+    function placeSymLink(obj, ox, oz, ang, yS, band, bossInward = false) {
+      const xd = [Math.cos(ang), 0, Math.sin(ang)];
+      if (!bossInward) setPlaneMatrix(obj, ox, yS > 0 ? band[0] : -band[0], oz, xd, [0, yS, 0]);
+      else             setPlaneMatrix(obj, ox, yS > 0 ? band[1] : -band[1], oz, xd, [0, -yS, 0]);
+    }
+
+    function placeFlatLink(obj, ox, oz, ang, yS, band, flipY = false) {
+      const xd = [Math.cos(ang), 0, Math.sin(ang)];
+      const yMax = yS > 0 ? band[1] : -band[0];
+      const yMin = yS > 0 ? band[0] : -band[1];
+      if (!flipY) setPlaneMatrix(obj, ox, yMax, oz, xd, [0, -1, 0]);
+      else        setPlaneMatrix(obj, ox, yMin, oz, xd, [0,  1, 0]);
+    }
+
+    function cInt(p1, r1, p2, r2, branch) {
+      const dx = p2[0] - p1[0], dz = p2[1] - p1[1];
+      const d = Math.hypot(dx, dz);
+      const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d);
+      const h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+      const mx = p1[0] + a * (dx / d), mz = p1[1] + a * (dz / d);
+      return [mx + branch * h * (-dz / d), mz + branch * h * (dx / d)];
+    }
+
+    // --- Three.js Scene & Mobile-Optimized Touch Controls ---
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b12);
+    scene.fog = new THREE.Fog(0x070b12, 540, 1500);
+
+    const isMobile = window.innerWidth <= 768;
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 1, 2200);
+    const distScale = isMobile ? 1.38 : 1.0;
+    camera.position.set(185 * distScale, 128 * distScale, 195 * distScale);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    wrap.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = true;
+    controls.rotateSpeed = 0.85;
+    controls.zoomSpeed = 1.0;
+    controls.minDistance = 85;
+    controls.maxDistance = 680;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN,
+    };
+    controls.target.set(0, 46, 0);
+
+    scene.add(new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.12));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.45);
+    dirLight.position.set(180, 310, 160);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048);
+    const dCam = 175;
+    dirLight.shadow.camera.left = -dCam; dirLight.shadow.camera.right = dCam;
+    dirLight.shadow.camera.top = dCam; dirLight.shadow.camera.bottom = -dCam;
+    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight(0x10b981, 0.45);
+    rimLight.position.set(-190, 110, -150);
+    scene.add(rimLight);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(2200, 2200),
+      new THREE.MeshStandardMaterial({ color: 0x0e1522, roughness: 0.9, metalness: 0.06 })
+    );
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+    const gridGroup = new THREE.Group();
+    const grid = new THREE.GridHelper(1200, 60, 0x334155, 0x1a2436);
+    grid.position.y = 0.15; gridGroup.add(grid); scene.add(gridGroup);
+
+    const limitGroup = new THREE.Group();
+    const limitWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(200, 108, 200)),
+      new THREE.LineDashedMaterial({ color: 0x10b981, dashSize: 6, gapSize: 4, transparent: true, opacity: 0.58 })
+    );
+    limitWire.computeLineDistances(); limitWire.position.set(0, 54, 0); limitGroup.add(limitWire);
+    limitGroup.add(new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-100, 0.4, -100), new THREE.Vector3(100, 0.4, -100),
+        new THREE.Vector3(100, 0.4, 100),   new THREE.Vector3(-100, 0.4, 100),
+        new THREE.Vector3(-100, 0.4, -100),
+      ]),
+      new THREE.LineBasicMaterial({ color: 0x22c55e })
+    ));
+    scene.add(limitGroup);
+
+    const robotRoot = new THREE.Group();
+    robotRoot.rotation.x = -Math.PI / 2;
+    scene.add(robotRoot);
+
+    const matChassis  = new THREE.MeshStandardMaterial({ color: 0x1e2532, roughness: 0.44, metalness: 0.25 });
+    const matCuna     = new THREE.MeshStandardMaterial({ color: 0x2a3548, roughness: 0.42, metalness: 0.26 });
+    const matWall     = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.44, metalness: 0.24 });
+    const matSpacer   = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.40, metalness: 0.20 });
+    const matBevel    = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.34, metalness: 0.18 });
+    const matGear22   = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.34, metalness: 0.18 });
+    const matGear20   = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.34, metalness: 0.16 });
+    const matCrank    = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35, metalness: 0.15 });
+    const matLegA     = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.36, metalness: 0.14 });
+    const matLegB     = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.36, metalness: 0.14 });
+    const matLowR     = new THREE.MeshStandardMaterial({ color: 0x8b5cf6, roughness: 0.38, metalness: 0.15 });
+    const matUpR      = new THREE.MeshStandardMaterial({ color: 0xc084fc, roughness: 0.36, metalness: 0.15 });
+    const matCoupler  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.36, metalness: 0.15 });
+    const matPinPLA   = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.38, metalness: 0.08 });
+    const matClip     = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.36, metalness: 0.12 });
+    const matMotor    = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.22, metalness: 0.85 });
+
+    const cadToThree = (x, y, z) => new THREE.Vector3(x, z, -y);
+    const loader = new STLLoader();
+
+    const loaderBar = document.getElementById('loader-bar');
+    const loaderText = document.getElementById('loader-text');
+    const loaderOverlay = document.getElementById('loader-overlay');
+
+    let loadedCount = 0;
+    const totalSTLs = 19;
+    const loadSTL = (path) => new Promise((resolve, reject) => {
+      loader.load(path, (geo) => {
+        loadedCount += 1;
+        const pct = Math.round((loadedCount / totalSTLs) * 100);
+        loaderBar.style.width = `${pct}%`;
+        loaderText.textContent = `Cargando piezas 3D (${loadedCount}/${totalSTLs})...`;
+        resolve(geo);
+      }, undefined, reject);
+    });
+
+    let CFG = null, KIN = null, YTAB = null;
+    let Z_CRK = 48.47, Z_BEV = 70.97, ADV_REAL_MM = 101.0, OVERDRIVE = 1.25;
+    let bevelPinionPivot = null, bevelCrownMesh = null;
+    const clipNodes = [], gearRigs = [], legRigs = [];
+    const trailsGroup = new THREE.Group();
+    robotRoot.add(trailsGroup);
+
+    const ringGeo = new THREE.RingGeometry(2.6, 4.6, 20);
+    ringGeo.rotateX(-Math.PI / 2);
+
+    function solveKlannK6(cx, zCrk, thWorld, dirX) {
+      const lCrk = CFG.l_crank_mm;
+      const o6d = [CFG.o6_dx_mm, CFG.o6_dz_mm];
+      const o4d = [CFG.o4_dx_mm, CFG.o4_dz_mm];
+      const lAb = CFG.l_ab_mm, lBc = CFG.l_bc_mm;
+      const lO6b = CFG.l_o6b_mm, lO4d = CFG.l_o4d_mm, lCd = CFG.l_cd_mm;
+      const lTib = CFG.l_tibia_mm;
+      const bend = (CFG.coupler_bend_deg * Math.PI) / 180;
+      const al = (CFG.tibia_tuck_deg * Math.PI) / 180;
+      const rot = (CFG.mount_rot_deg * Math.PI) / 180;
+      const cr = Math.cos(rot), sr = Math.sin(rot);
+
+      const thL = dirX < 0 ? thWorld : (Math.PI - thWorld);
+      const Al = [lCrk * Math.cos(thL), lCrk * Math.sin(thL)];
+      const Bl = cInt(Al, lAb, o6d, lO6b, -1);
+      const ux = (Bl[0] - Al[0]) / lAb, uz = (Bl[1] - Al[1]) / lAb;
+      const cb = Math.cos(bend), sb = Math.sin(bend);
+      const Cl = [Bl[0] + lBc * (cb * ux - sb * uz), Bl[1] + lBc * (sb * ux + cb * uz)];
+      const Dl = cInt(Cl, lCd, o4d, lO4d, +1);
+      const udx = (Cl[0] - Dl[0]) / lCd, udz = (Cl[1] - Dl[1]) / lCd;
+      const vdx = -udz, vdz = udx;
+      const Pl = [
+        Cl[0] + lTib * (Math.cos(al) * udx + Math.sin(al) * vdx),
+        Cl[1] + lTib * (Math.cos(al) * udz + Math.sin(al) * vdz)
+      ];
+
+      const sx = -dirX;
+      const mp = (pt) => {
+        const rx = cr * pt[0] - sr * pt[1];
+        const rz = sr * pt[0] + cr * pt[1];
+        return [cx + sx * rx, zCrk + rz];
+      };
+      return { O2: mp([0, 0]), O4: mp(o4d), O6: mp(o6d), A: mp(Al), B: mp(Bl), C: mp(Cl), D: mp(Dl), P: mp(Pl) };
+    }
+
+    async function initRobot() {
+      loaderText.textContent = 'Leyendo spider_metrics_klan6.json...';
+      const res = await fetch('./assets/spider_metrics_klan6.json');
+      if (!res.ok) throw new Error(`HTTP ${res.status} al cargar spider_metrics_klan6.json`);
+      const data = await res.json();
+
+      KIN = data.kinematics;
+      CFG = KIN.params;
+      YTAB = KIN.axial_y_table;
+      Z_CRK = KIN.z_crank_mm;
+      Z_BEV = KIN.z_bevel_motor_mm;
+      OVERDRIVE = KIN.overdrive_ratio;
+
+      const wb = data.weight_breakdown_g, ba = data.boolean_audit, ga = ba.graph_audit, rp = data.race_performance;
+      const duty = KIN.stance_duty_pct / 100.0;
+      ADV_REAL_MM = (KIN.stride_length_mm / duty) * 0.92;
+
+      // Populate discreet info panel directly from spider_metrics_klan6.json
+      document.getElementById('info-subtitle').textContent =
+        `${KIN.max_envelope_length_mm.toFixed(1)}×${KIN.max_envelope_width_mm.toFixed(1)} mm • ${rp.speed_real_cm_s.toFixed(1)} cm/s • ${wb.total_rtr_g.toFixed(0)} g RTR`;
+      document.getElementById('pill-bool').textContent =
+        `Colisiones 360°: ${ba.max_boolean_intersection_mm3.toFixed(4)} mm³`;
+      document.getElementById('pill-conn').textContent =
+        `Grafo ${ba.connectivity_pct.toFixed(0)}% (${ga.connected_nodes}/${ga.total_graph_nodes}) • Luz ${ga.max_axial_support_gap_mm.toFixed(2)} mm`;
+
+      document.getElementById('m-mech').textContent =
+        `Klann 8 patas (6 barras, ∠BCP ${KIN.knee_angle_BCP_mean_deg.toFixed(1)}°)`;
+      document.getElementById('m-motor').textContent =
+        `1× GA25-370 12V (${rp.motor_rpm_12v}→${rp.crank_rpm_12v.toFixed(1)} RPM)`;
+      document.getElementById('m-bat').textContent =
+        `LiPo 3S 1000 mAh (${rp.runtime_min_80dod.toFixed(0)} min)`;
+      document.getElementById('m-pcb').textContent =
+        `PCB ${CFG.pcb_l.toFixed(0)}×${CFG.pcb_w.toFixed(0)} mm (sin OLED)`;
+      document.getElementById('m-dim').textContent =
+        `${KIN.max_envelope_length_mm.toFixed(1)} × ${KIN.max_envelope_width_mm.toFixed(1)} mm ✓`;
+      document.getElementById('m-stride').textContent =
+        `${KIN.ground_clearance_belly_mm.toFixed(1)} mm / ${KIN.stride_length_mm.toFixed(1)} mm`;
+      document.getElementById('m-speed').textContent =
+        `${rp.speed_real_cm_s.toFixed(2)} cm/s (5 m en ${rp.time_5m_s.toFixed(1)} s)`;
+      document.getElementById('m-weight').textContent =
+        `${wb.total_rtr_g.toFixed(1)} g (PLA ${wb.pla_fdm_g.toFixed(0)} g)`;
+
+      rpmSlider.value = Math.round(rp.crank_rpm_12v);
+      updateSpeedUI();
+
+      // Load ALL 19 standalone STL assets strictly from ./assets/
+      const [
+        geoBase, geoCuna, geoPIn, geoPMed, geoPBIn, geoPBOut,
+        geoAcople, geoCrown, geoG25, geoG22, geoG20,
+        geoCrk, geoLowR, geoUpR, geoCoup, geoLeg,
+        geoSpBr, geoSpCh, geoClip
+      ] = await Promise.all([
+        loadSTL('./assets/chasis_base_klan6.stl'),
+        loadSTL('./assets/cuna_motor_ga25_pcb.stl'),
+        loadSTL('./assets/pared_interna_klan6.stl'),
+        loadSTL('./assets/pared_media_A_klan6.stl'),
+        loadSTL('./assets/pared_B_in_klan6.stl'),
+        loadSTL('./assets/pared_B_out_klan6.stl'),
+        loadSTL('./assets/acople_directo_ga25.stl'),
+        loadSTL('./assets/engranaje_conico_eje_18t.stl'),
+        loadSTL('./assets/engranaje_overdrive_25t.stl'),
+        loadSTL('./assets/engranaje_loco_22t.stl'),
+        loadSTL('./assets/engranaje_manivela_20t.stl'),
+        loadSTL('./assets/manivela_klan6.stl'),
+        loadSTL('./assets/balancin_inferior_klan6.stl'),
+        loadSTL('./assets/balancin_superior_klan6.stl'),
+        loadSTL('./assets/biela_acopladora_klan6.stl'),
+        loadSTL('./assets/pata_arqueada_klan6.stl'),
+        loadSTL('./assets/espaciador_puente_klan6.stl'),
+        loadSTL('./assets/espaciador_chasis_klan6.stl'),
+        loadSTL('./assets/clip_seguro_pla.stl'),
+      ]);
+
+      const mkPhysicalPin = (yHeadFace, yDir, lGrip) => {
+        const g = new THREE.Group();
+        const ht = CFG.pin_head_t;
+        const lSh = lGrip + CFG.pin_tip_extra;
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(CFG.pin_head_d / 2, CFG.pin_head_d / 2, ht, 12), matPinPLA);
+        head.position.y = yHeadFace - yDir * (ht / 2);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(CFG.pin_r_brep, CFG.pin_r_brep, lSh, 10), matPinPLA);
+        shaft.position.y = yHeadFace + yDir * (lSh / 2);
+        const clip = new THREE.Mesh(geoClip, matClip);
+        setPlaneMatrix(clip, 0, yHeadFace + yDir * (lGrip + 0.05), 0, [1, 0, 0], [0, yDir, 0]);
+        g.add(head, shaft, clip);
+        robotRoot.add(g);
+        clipNodes.push(g);
+        return g;
+      };
+
+      // 1) Central Core: Chassis + Turnigy 3S + GA25-370 + PCB 82x44 (NO OLED)
+      const baseM = new THREE.Mesh(geoBase, matChassis);
+      baseM.position.set(0, 0, CFG.ground_clearance); baseM.castShadow = true; baseM.receiveShadow = true; robotRoot.add(baseM);
+
+      const cunaM = new THREE.Mesh(geoCuna, matCuna);
+      cunaM.position.set(0, 0, CFG.z_motor_deck_bot); cunaM.castShadow = true; cunaM.receiveShadow = true; robotRoot.add(cunaM);
+
+      const bat = new THREE.Mesh(new THREE.BoxGeometry(CFG.bat_l, CFG.bat_w, CFG.bat_h), new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.38 }));
+      bat.position.set(CFG.bat_x_center, 0, CFG.ground_clearance + CFG.base_floor_t + CFG.bat_h / 2); bat.castShadow = true; robotRoot.add(bat);
+
+      const ga25 = new THREE.Mesh(new THREE.CylinderGeometry(CFG.motor_od / 2, CFG.motor_od / 2, CFG.motor_len, 22), matMotor);
+      ga25.rotation.z = -Math.PI / 2;
+      ga25.position.set(CFG.motor_x_front - CFG.motor_len / 2, 0, Z_BEV); ga25.castShadow = true; robotRoot.add(ga25);
+
+      const gaSh = new THREE.Mesh(new THREE.CylinderGeometry(CFG.motor_shaft_d / 2, CFG.motor_shaft_d / 2, CFG.motor_shaft_len, 14), matMotor);
+      gaSh.rotation.z = -Math.PI / 2;
+      gaSh.position.set(CFG.motor_x_front + CFG.motor_shaft_len / 2, 0, Z_BEV); robotRoot.add(gaSh);
+
+      const pcbMesh = new THREE.Mesh(new THREE.BoxGeometry(CFG.pcb_l, CFG.pcb_w, 1.6), new THREE.MeshStandardMaterial({ color: 0x0b5d33, roughness: 0.45 }));
+      pcbMesh.position.set(CFG.pcb_x_center, 0, CFG.pcb_z_bottom + 0.8); pcbMesh.castShadow = true; robotRoot.add(pcbMesh);
+
+      const lVGrip = (CFG.z_motor_deck_bot + 3.00) - CFG.ground_clearance;
+      for (const [vx, vy] of [[-52, -20], [-52, 20], [2, -20], [2, 20]]) {
+        const vg = new THREE.Group();
+        const vh = new THREE.Mesh(new THREE.CylinderGeometry(CFG.pin_head_d / 2, CFG.pin_head_d / 2, CFG.pin_head_t, 10), matPinPLA);
+        vh.rotation.x = Math.PI / 2; vh.position.set(vx, vy, CFG.ground_clearance - CFG.pin_head_t / 2);
+        const vs = new THREE.Mesh(new THREE.CylinderGeometry(CFG.pin_r_brep, CFG.pin_r_brep, lVGrip + CFG.pin_tip_extra, 10), matPinPLA);
+        vs.rotation.x = Math.PI / 2; vs.position.set(vx, vy, CFG.ground_clearance + (lVGrip + CFG.pin_tip_extra) / 2);
+        const vc = new THREE.Mesh(geoClip, matClip);
+        vc.position.set(vx, vy, CFG.ground_clearance + lVGrip + 0.05);
+        vg.add(vh, vs, vc); robotRoot.add(vg); clipNodes.push(vg);
+      }
+
+      // 2) 90-deg Bevel Drive & Transverse Shafts
+      bevelPinionPivot = new THREE.Group();
+      bevelPinionPivot.position.set(CFG.crank_x - 11.25 - 8.50, 0, Z_BEV);
+      const acopleM = new THREE.Mesh(geoAcople, matBevel);
+      acopleM.rotation.y = Math.PI / 2; acopleM.castShadow = true;
+      bevelPinionPivot.add(acopleM); robotRoot.add(bevelPinionPivot);
+
+      bevelCrownMesh = new THREE.Mesh(geoCrown, matBevel);
+      bevelCrownMesh.castShadow = true; robotRoot.add(bevelCrownMesh);
+
+      const zLow = CFG.ground_clearance + CFG.chassis_tie_z_loc;
+      const pm = YTAB.pared_media_A, pi = YTAB.pared_interna, bo = YTAB.pared_B_out;
+      const pBev = mkPhysicalPin(-pm[1], +1, 2 * pm[1]); pBev.position.set(CFG.crank_x, 0, Z_BEV);
+      const pTie = mkPhysicalPin(-pi[1], +1, 2 * pi[1]); pTie.position.set(CFG.chassis_tie_x, 0, zLow);
+
+      // 3) Gearbox Walls, 14 Spur Gears, Spacers & Sync Shafts
+      const r25 = -(CFG.z_crank_gear / CFG.z_overdrive_gear);
+      const r22 = -(CFG.z_crank_gear / CFG.z_center_gear);
+      const addGear = (geo, mat, ox, oz, yS, band, ratio, phaseOff = 0) => {
+        const m = new THREE.Mesh(geo, mat); m.castShadow = true; robotRoot.add(m);
+        gearRigs.push({ mesh: m, ox, oz, yS, band, ratio, phaseOff });
+      };
+
+      for (const yS of [+1, -1]) {
+        for (const [geo, key] of [[geoPIn, 'pared_interna'], [geoPMed, 'pared_media_A'], [geoPBIn, 'pared_B_in'], [geoPBOut, 'pared_B_out']]) {
+          const wm = new THREE.Mesh(geo, matWall);
+          placeWallOnBand(wm, CFG.ground_clearance, yS, YTAB[key]);
+          wm.castShadow = true; wm.receiveShadow = true; robotRoot.add(wm);
+        }
+        addGear(geoG25, matBevel,  CFG.crank_x, Z_BEV, yS, YTAB.gear_train_A, r25, Math.PI / CFG.z_overdrive_gear);
+        addGear(geoG22, matGear22, 0,           Z_CRK, yS, YTAB.gear_train_A, r22, Math.PI / CFG.z_center_gear);
+        addGear(geoG22, matGear22, 0,           Z_CRK, yS, YTAB.gear_train_B, r22, Math.PI / CFG.z_center_gear);
+        for (const cx of [-CFG.crank_x, CFG.crank_x]) {
+          addGear(geoG20, matGear20, cx, Z_CRK, yS, YTAB.gear_train_A, 1.0, 0);
+          addGear(geoG20, matGear20, cx, Z_CRK, yS, YTAB.gear_train_B, 1.0, 0);
+        }
+
+        const lBrGrip = bo[1] - pi[0];
+        for (const zb of [Z_CRK, Z_BEV, zLow]) {
+          const bp = mkPhysicalPin(yS * pi[0], yS, lBrGrip); bp.position.set(0, 0, zb);
+          const sp = new THREE.Mesh(geoSpBr, matSpacer);
+          setPlaneMatrix(sp, 0, yS * (pm[1] + 0.35), zb, [1, 0, 0], [0, yS, 0]);
+          robotRoot.add(sp);
+        }
+        for (const [spx, spz] of [[CFG.crank_x, Z_BEV], [CFG.chassis_tie_x, zLow]]) {
+          const spc = new THREE.Mesh(geoSpCh, matSpacer);
+          setPlaneMatrix(spc, spx, yS * 22.85, spz, [1, 0, 0], [0, yS, 0]);
+          robotRoot.add(spc);
+        }
+        for (const [yp1, yIn] of [[YTAB.A_plano1, pi[0]], [YTAB.B_plano1, YTAB.pared_B_in[0]]]) {
+          const lg = (yp1[1] - CFG.cbore_depth) - yIn;
+          for (const cx of [-CFG.crank_x, CFG.crank_x]) {
+            const pO2 = mkPhysicalPin(yS * (yp1[1] - CFG.cbore_depth), -yS, lg);
+            pO2.position.set(cx, 0, Z_CRK);
+          }
+        }
+      }
+
+      // 4) All 8 Tuck-In Klann Legs + Physical Pins/Clips + Foot Trajectories
+      for (const [lname, yS, bank, cx, dirX, phDeg] of CFG.legs_spec) {
+        const yp0 = bank === 'A' ? pm : bo;
+        const yp1 = YTAB[`${bank}_plano1`], yp2 = YTAB[`${bank}_plano2`], yp3 = YTAB[`${bank}_plano3`], yp4 = YTAB[`${bank}_plano4`];
+
+        const crk  = new THREE.Mesh(geoCrk, matCrank);
+        const lowR = new THREE.Mesh(geoLowR, matLowR);
+        const coup = new THREE.Mesh(geoCoup, matCoupler);
+        const leg  = new THREE.Mesh(geoLeg, phDeg === 0 ? matLegA : matLegB);
+        const upR  = new THREE.Mesh(geoUpR, matUpR);
+        [crk, lowR, coup, leg, upR].forEach(m => { m.castShadow = true; m.receiveShadow = true; robotRoot.add(m); });
+
+        const sol0 = solveKlannK6(cx, Z_CRK, 0, dirX);
+        const pO6 = mkPhysicalPin(yS * (yp1[1] - CFG.cbore_depth), -yS, (yp1[1] - CFG.cbore_depth) - yp0[0]);
+        pO6.position.set(sol0.O6[0], 0, sol0.O6[1]);
+        const pO4 = mkPhysicalPin(yS * yp0[0], yS, yp4[1] - yp0[0]);
+        pO4.position.set(sol0.O4[0], 0, sol0.O4[1]);
+
+        const pins = {
+          A: mkPhysicalPin(yS * yp1[0], yS, yp2[1] - yp1[0]),
+          B: mkPhysicalPin(yS * yp1[0], yS, yp2[1] - yp1[0]),
+          C: mkPhysicalPin(yS * yp2[0], yS, yp3[1] - yp2[0]),
+          D: mkPhysicalPin(yS * yp3[0], yS, yp4[1] - yp3[0]),
+        };
+
+        const footY = yS * 0.5 * (yp3[0] + yp3[1]);
+        const segPos = [], segCol = [];
+        const colSt = new THREE.Color(0x22c55e), colSw = new THREE.Color(0xf59e0b);
+        for (let deg = 0; deg < 360; deg += 3) {
+          const s1 = solveKlannK6(cx, Z_CRK, (deg * Math.PI) / 180, dirX);
+          const s2 = solveKlannK6(cx, Z_CRK, ((deg + 3) * Math.PI) / 180, dirX);
+          segPos.push(s1.P[0], footY, s1.P[1] - CFG.tip_radius_mm, s2.P[0], footY, s2.P[1] - CFG.tip_radius_mm);
+          const c = (s1.P[1] <= CFG.tip_radius_mm + 2.0 && s2.P[1] <= CFG.tip_radius_mm + 2.0) ? colSt : colSw;
+          segCol.push(c.r, c.g, c.b, c.r, c.g, c.b);
+        }
+        const tGeo = new THREE.BufferGeometry();
+        tGeo.setAttribute('position', new THREE.Float32BufferAttribute(segPos, 3));
+        tGeo.setAttribute('color', new THREE.Float32BufferAttribute(segCol, 3));
+        trailsGroup.add(new THREE.LineSegments(tGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92 })));
+
+        const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide }));
+        ring.visible = false; scene.add(ring);
+
+        legRigs.push({ lname, yS, bank, cx, dirX, phDeg, footY, yp1, yp2, yp3, yp4, crk, lowR, coup, leg, upR, pins, ring });
+      }
+
+      updateKinematics(0);
+      loaderOverlay.classList.add('hidden');
+    }
+
+    let playing = true, walkingMode = true, showTrails = true, rpm = 96, thetaRad = 0, traveledMM = 0;
+
+    function updateKinematics(theta) {
+      const th0 = theta;
+      const thTop = -th0 / OVERDRIVE;
+      if (bevelPinionPivot) bevelPinionPivot.rotation.x = thTop;
+      if (bevelCrownMesh) setPlaneMatrix(bevelCrownMesh, CFG.crank_x, 11.25 + 5.40, Z_BEV, [Math.cos(thTop), 0, Math.sin(thTop)], [0, -1, 0]);
+      for (const g of gearRigs) placeSymLink(g.mesh, g.ox, g.oz, th0 * g.ratio + g.phaseOff, g.yS, g.band, false);
+
+      for (const lr of legRigs) {
+        const sol = solveKlannK6(lr.cx, Z_CRK, th0 + (lr.phDeg * Math.PI) / 180, lr.dirX);
+        const flipM = (lr.dirX > 0);
+        placeSymLink(lr.crk,  lr.cx, Z_CRK, Math.atan2(sol.A[1] - Z_CRK, sol.A[0] - lr.cx), lr.yS, lr.yp1, false);
+        placeSymLink(lr.lowR, sol.O6[0], sol.O6[1], Math.atan2(sol.B[1] - sol.O6[1], sol.B[0] - sol.O6[0]), lr.yS, lr.yp1, false);
+        placeFlatLink(lr.coup, sol.A[0], sol.A[1], Math.atan2(sol.B[1] - sol.A[1], sol.B[0] - sol.A[0]), lr.yS, lr.yp2, flipM);
+        placeFlatLink(lr.leg,  sol.D[0], sol.D[1], Math.atan2(sol.C[1] - sol.D[1], sol.C[0] - sol.D[0]), lr.yS, lr.yp3, flipM);
+        placeSymLink(lr.upR,  sol.O4[0], sol.O4[1], Math.atan2(sol.D[1] - sol.O4[1], sol.D[0] - sol.O4[0]), lr.yS, lr.yp4, true);
+
+        lr.pins.A.position.set(sol.A[0], 0, sol.A[1]);
+        lr.pins.B.position.set(sol.B[0], 0, sol.B[1]);
+        lr.pins.C.position.set(sol.C[0], 0, sol.C[1]);
+        lr.pins.D.position.set(sol.D[0], 0, sol.D[1]);
+
+        const st = sol.P[1] <= CFG.tip_radius_mm + 2.1;
+        lr.ring.visible = st && showTrails;
+        if (st) lr.ring.position.copy(cadToThree(sol.P[0], lr.footY, 0.35));
+      }
+    }
+
+    // --- Interactive Controls ---
+    const btnPlay = document.getElementById('btn-play');
+    btnPlay.addEventListener('click', () => {
+      playing = !playing;
+      btnPlay.textContent = playing ? '⏸ Pausar' : '▶ Reanudar';
+      btnPlay.classList.toggle('active', playing);
+    });
+
+    const btnTrails = document.getElementById('btn-trails');
+    btnTrails.addEventListener('click', () => {
+      showTrails = !showTrails;
+      trailsGroup.visible = showTrails;
+      btnTrails.classList.toggle('active', showTrails);
+      if (CFG) updateKinematics(thetaRad);
+    });
+
+    const rpmSlider = document.getElementById('rpm-slider');
+    const speedReadout = document.getElementById('speed-readout');
+    const updateSpeedUI = () => {
+      rpm = Number(rpmSlider.value);
+      const cms = ((rpm / 60) * ADV_REAL_MM) / 10;
+      speedReadout.textContent = `${rpm} RPM • ${cms.toFixed(1)} cm/s`;
+    };
+    rpmSlider.addEventListener('input', updateSpeedUI);
+    updateSpeedUI();
+
+    document.getElementById('chk-walk').addEventListener('change', e => { walkingMode = e.target.checked; });
+    document.getElementById('chk-clips').addEventListener('change', e => { for (const n of clipNodes) n.visible = e.target.checked; });
+    document.getElementById('chk-box').addEventListener('change', e => { limitGroup.visible = e.target.checked; });
+    document.getElementById('chk-xray').addEventListener('change', e => {
+      for (const m of [matChassis, matCuna, matWall]) {
+        m.transparent = e.target.checked; m.opacity = e.target.checked ? 0.22 : 1.0; m.needsUpdate = true;
+      }
+    });
+
+    const getCamPresets = () => {
+      const k = window.innerWidth <= 768 ? 1.38 : 1.0;
+      return {
+        iso:   { pos: [185 * k, 128 * k, 195 * k], target: [0, 46, 0] },
+        side:  { pos: [0, 52, 265 * k],            target: [0, 46, 0] },
+        front: { pos: [265 * k, 56, 0],            target: [0, 46, 0] },
+        top:   { pos: [0, 320 * k, 1],             target: [0, 0, 0]  },
+      };
+    };
+    document.querySelectorAll('#cam-group [data-cam]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#cam-group [data-cam]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const c = getCamPresets()[btn.dataset.cam];
+        camera.position.set(...c.pos);
+        controls.target.set(...c.target);
+        controls.update();
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      if (playing && legRigs.length > 0) {
+        thetaRad += ((rpm * 2 * Math.PI) / 60) * dt;
+        const vMMS = (rpm / 60) * ADV_REAL_MM;
+        if (walkingMode) {
+          traveledMM += vMMS * dt;
+          gridGroup.position.x = -(traveledMM % 20);
+        }
+        updateKinematics(thetaRad);
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    initRobot().then(() => animate()).catch(err => {
+      loaderText.textContent = `Error al cargar el modelo 3D: ${err.message}`;
+      console.error(err);
+    });
+  </script>
+</body>
+</html>
